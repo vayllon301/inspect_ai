@@ -307,6 +307,23 @@ async def test_fallback_refusal_before_output() -> None:
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize("response_model", [REQUESTED_MODEL, FALLBACK_MODEL])
+async def test_thinking_dropped_warning_names_serving_model(
+    response_model: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from inspect_ai._util import logger as logger_mod
+
+    warnings: list[str] = []
+    monkeypatch.setattr(logger_mod, "_warned", warnings)
+    message = _fallback_message(
+        [_fallback_block(), {"type": "text", "text": "served answer"}],
+        model=response_model,
+    ).model_copy(update={"input_transformations": [{"type": "thinking_dropped"}]})
+    await model_output_from_message(None, REQUESTED_MODEL, message, [])
+    assert any(f"'{FALLBACK_MODEL}' dropped replayed thinking" in w for w in warnings)
+
+
+@pytest.mark.anyio
 async def test_fallback_mid_output_strips_declined_thinking() -> None:
     """Thinking before the boundary is dropped; text before/after is kept."""
     init_sample_anthropic_assistant_internal()

@@ -4533,7 +4533,7 @@ async def model_output_from_message(
             warn_once(
                 logger,
                 _THINKING_DROPPED_WARNING.format(
-                    model=message.model,
+                    model=accounting.serving_model,
                     reason=transformation.get("reason", "unspecified"),
                 ),
             )
