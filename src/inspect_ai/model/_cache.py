@@ -692,28 +692,18 @@ def _cache_root() -> Path:
 
 def _cache_size_directories_only(filter_by: list[str]) -> list[tuple[str, int]]:
     root = cache_path()
-    non_empty_directories = []
+    filters = [model.replace(os.sep, "/") for model in filter_by]
+    models_with_sizes = []
     for dirpath, _dirnames, filenames in os.walk(root):
         if not filenames:
             # Empty directory or just directories, carry on searching
             continue
 
-        if not filter_by:
-            # No filtering, so we want all directories
-            non_empty_directories.append(dirpath)
+        directory = Path(dirpath)
+        model_name = directory.relative_to(root).as_posix()
+        if filters and not any(model in model_name for model in filters):
             continue
-
-        filtered_path = any(model in str(dirpath) for model in filter_by)
-        if filtered_path:
-            non_empty_directories.append(dirpath)
-
-    models_with_sizes = []
-
-    for directory in non_empty_directories:
-        model_name = directory.replace(f"{root}/", "")
-        size = sum(
-            f.stat().st_size for f in Path(directory).glob("**/*") if f.is_file()
-        )
+        size = sum(f.stat().st_size for f in directory.glob("**/*") if f.is_file())
         models_with_sizes.append((model_name, size))
 
     return models_with_sizes
@@ -724,11 +714,12 @@ def _cache_size_files_only(files: list[Path]) -> list[tuple[str, int]]:
         return []
 
     directories: dict[str, int] = {}
-    root = str(cache_path())
+    root = cache_path().absolute()
 
     for file in files:
-        if root in str(file) and file.exists():
-            model = str(file.parent).replace(f"{root}/", "")
+        parent = file.absolute().parent
+        if parent.is_relative_to(root) and file.is_file():
+            model = parent.relative_to(root).as_posix()
             if directories.get(model):
                 directories[model] += file.stat().st_size
             else:
