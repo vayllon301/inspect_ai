@@ -1466,6 +1466,23 @@ async def test_cache_failed_write_is_skipped(
     assert _entries(cache_root) == []
 
 
+def test_cache_size_reports_model_names(cache_root: Path) -> None:
+    directory = cache_root / "openai" / "gpt-4"
+    directory.mkdir(parents=True)
+    entry = directory / "entry"
+    entry.write_bytes(b"hello")
+    other = cache_root.with_name("generate-other")
+    other.mkdir()
+    outside = other / "entry"
+    outside.write_bytes(b"outside")
+
+    expected = [("openai/gpt-4", 5)]
+    assert cache_size() == expected
+    assert cache_size(subdirs=["openai/gpt-4"]) == expected
+    assert cache_size(subdirs=[str(directory.relative_to(cache_root))]) == expected
+    assert cache_size(files=[entry, outside]) == expected
+
+
 def test_cache_temporary_files_are_not_entries(cache_root: Path):
     temporary = cache_root / "openai" / "gpt-4" / ".inspect_tmp_abc.writing"
     _plant(temporary, "in progress", expiry=_PAST, key=_KEY)
